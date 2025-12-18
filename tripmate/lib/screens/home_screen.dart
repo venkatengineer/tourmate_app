@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import 'nearby_fuel_screen.dart';
 
 import 'trip_setup_screen.dart';
 import 'itinerary_screen.dart';
@@ -175,6 +176,20 @@ class _HomeScreenState extends State<HomeScreen> {
                     );
                   },
                 ),
+                _ActionCard(
+  icon: Icons.local_gas_station,
+  label: 'Nearby Fuel',
+  color: Colors.red,
+  onTap: () {
+    Navigator.push(
+      context,
+      MaterialPageRoute(
+        builder: (_) => const NearbyFuelScreen(),
+      ),
+    );
+  },
+),
+
                 _ActionCard(
                   icon: Icons.attach_money,
                   label: 'Expenses',
