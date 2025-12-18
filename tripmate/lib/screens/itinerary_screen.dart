@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 
+import '../services/wikipedia_service.dart';
 import '../db/trip_repository.dart';
 import '../db/itinerary_repository.dart';
 import '../models/trip.dart';
@@ -16,6 +17,8 @@ class _ItineraryScreenState extends State<ItineraryScreen> {
   Trip? activeTrip;
   List<ItineraryDay> days = [];
 
+  final ItineraryRepository itineraryRepo = ItineraryRepository();
+
   @override
   void initState() {
     super.initState();
@@ -24,20 +27,19 @@ class _ItineraryScreenState extends State<ItineraryScreen> {
 
   Future<void> _loadItinerary() async {
     final trip = await TripRepository().getLatestTrip();
-    if (trip == null) return;
+    if (trip == null || trip.id == null) return;
 
     activeTrip = trip;
 
-    final repo = ItineraryRepository();
-    final savedDays = await repo.getItinerary(trip.id!);
+    final saved = await itineraryRepo.getItinerary(trip.id!);
 
-    if (savedDays.isNotEmpty) {
-      setState(() => days = savedDays);
+    if (saved.isNotEmpty) {
+      setState(() => days = saved);
       return;
     }
 
-    // 🔹 Generate days from trip dates
-    final generated = <ItineraryDay>[];
+    // 🔹 Generate days if not exists
+    final List<ItineraryDay> generated = [];
     DateTime current = trip.startDate;
 
     while (!current.isAfter(trip.endDate)) {
@@ -51,21 +53,21 @@ class _ItineraryScreenState extends State<ItineraryScreen> {
       current = current.add(const Duration(days: 1));
     }
 
+    final List<ItineraryDay> savedDays = [];
     for (final day in generated) {
-      await repo.insertDay(day);
+      final inserted = await itineraryRepo.insertDay(day);
+      savedDays.add(inserted);
     }
 
-    setState(() => days = generated);
+    setState(() => days = savedDays);
   }
 
   @override
   Widget build(BuildContext context) {
     return Scaffold(
-      appBar: AppBar(
-        title: const Text('Itinerary'),
-      ),
+      appBar: AppBar(title: const Text('Itinerary')),
       body: days.isEmpty
-          ? const Center(child: Text('No itinerary found'))
+          ? const Center(child: CircularProgressIndicator())
           : ListView.builder(
               padding: const EdgeInsets.all(16),
               itemCount: days.length,
@@ -78,7 +80,7 @@ class _ItineraryScreenState extends State<ItineraryScreen> {
     final day = days[index];
 
     return Container(
-      margin: const EdgeInsets.only(bottom: 14),
+      margin: const EdgeInsets.only(bottom: 16),
       padding: const EdgeInsets.all(16),
       decoration: BoxDecoration(
         color: Colors.white,
@@ -96,30 +98,81 @@ class _ItineraryScreenState extends State<ItineraryScreen> {
         children: [
           Text(
             'Day ${index + 1} • ${day.date}',
-            style: const TextStyle(
-              fontWeight: FontWeight.bold,
-              fontSize: 16,
-            ),
+            style: const TextStyle(fontWeight: FontWeight.bold, fontSize: 16),
           ),
+
           const SizedBox(height: 12),
+
+          /// CITY INPUT
           TextFormField(
             initialValue: day.place,
             decoration: const InputDecoration(
-              labelText: 'Location / City',
+              labelText: 'City / Location',
               border: OutlineInputBorder(),
             ),
-            onChanged: (value) async {
-              final updated = ItineraryDay(
-                id: day.id,
-                tripId: day.tripId,
-                date: day.date,
-                place: value,
-              );
+            onFieldSubmitted: (value) async {
+              if (value.trim().isEmpty || day.id == null) return;
 
-              await ItineraryRepository().updateDay(updated);
-              days[index] = updated;
+              final updated = day.copyWith(place: value.trim());
+              await itineraryRepo.updateDay(updated);
+
+              setState(() {
+                days[index] = updated;
+              });
             },
           ),
+
+          /// 🔥 RECOMMENDED PLACES (WIKIPEDIA)
+          if (day.place.isNotEmpty)
+            FutureBuilder<List<Map<String, String>>>(
+              future: WikipediaService.getPlacesToVisit(day.place),
+              builder: (context, snapshot) {
+                if (snapshot.connectionState == ConnectionState.waiting) {
+                  return const Padding(
+                    padding: EdgeInsets.only(top: 12),
+                    child: LinearProgressIndicator(),
+                  );
+                }
+
+                if (!snapshot.hasData || snapshot.data!.isEmpty) {
+                  return const Padding(
+                    padding: EdgeInsets.only(top: 12),
+                    child: Text('No recommendations found'),
+                  );
+                }
+
+                final places = snapshot.data!;
+
+                return Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    const SizedBox(height: 12),
+                    const Text(
+                      'Recommended Places',
+                      style: TextStyle(
+                        fontWeight: FontWeight.bold,
+                        fontSize: 15,
+                      ),
+                    ),
+                    const SizedBox(height: 8),
+
+                    ...places.take(5).map(
+                      (p) => Card(
+                        child: ListTile(
+                          leading: const Icon(Icons.place),
+                          title: Text(p['title']!),
+                          subtitle: Text(
+                            p['snippet']!,
+                            maxLines: 2,
+                            overflow: TextOverflow.ellipsis,
+                          ),
+                        ),
+                      ),
+                    ),
+                  ],
+                );
+              },
+            ),
         ],
       ),
     );

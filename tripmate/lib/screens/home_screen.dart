@@ -1,12 +1,15 @@
 import 'package:flutter/material.dart';
-import 'nearby_fuel_screen.dart';
+import 'package:url_launcher/url_launcher.dart';
 
+import 'nearby_fuel_screen.dart';
 import 'trip_setup_screen.dart';
 import 'itinerary_screen.dart';
- // 👈 use your actual file name
+import 'expense_screen.dart';
 
 import '../db/trip_repository.dart';
+import '../db/itinerary_repository.dart';
 import '../models/trip.dart';
+import '../services/places_service.dart';
 
 class HomeScreen extends StatefulWidget {
   const HomeScreen({super.key});
@@ -17,6 +20,9 @@ class HomeScreen extends StatefulWidget {
 
 class _HomeScreenState extends State<HomeScreen> {
   Trip? activeTrip;
+
+  bool loadingPlaces = false;
+  List<String> recommendedPlaces = [];
 
   @override
   void initState() {
@@ -29,6 +35,48 @@ class _HomeScreenState extends State<HomeScreen> {
     setState(() {
       activeTrip = trip;
     });
+
+    if (trip != null) {
+      await _loadRecommendedPlaces();
+    }
+  }
+
+  /// 🔹 Load recommended places based on itinerary city
+  Future<void> _loadRecommendedPlaces() async {
+    if (activeTrip == null) return;
+
+    final itineraryRepo = ItineraryRepository();
+    final days = await itineraryRepo.getItinerary(activeTrip!.id!);
+
+    if (days.isEmpty) return;
+
+    // Pick first entered city
+    final cityDay = days.firstWhere(
+      (d) => d.place.isNotEmpty,
+      orElse: () => days.first,
+    );
+
+    if (cityDay.place.isEmpty) return;
+
+    setState(() => loadingPlaces = true);
+
+    final places =
+        await PlacesService.getRecommendedPlaces(cityDay.place);
+
+    setState(() {
+      recommendedPlaces = places;
+      loadingPlaces = false;
+    });
+  }
+
+  void _openInMaps(String place) async {
+    final query = Uri.encodeComponent(place);
+    final url =
+        'https://www.google.com/maps/search/?api=1&query=$query';
+
+    if (await canLaunchUrl(Uri.parse(url))) {
+      await launchUrl(Uri.parse(url));
+    }
   }
 
   @override
@@ -131,29 +179,22 @@ class _HomeScreenState extends State<HomeScreen> {
               crossAxisSpacing: 14,
               mainAxisSpacing: 14,
               children: [
+
                 _ActionCard(
                   icon: Icons.flag,
                   label: 'Plan Trip',
                   color: Colors.green,
                   onTap: () async {
-                    final result = await Navigator.push(
+                    await Navigator.push(
                       context,
                       MaterialPageRoute(
                         builder: (_) => const TripSetupScreen(),
                       ),
                     );
-
-                    // ✅ USE RETURNED TRIP
-                    if (result is Trip) {
-                      setState(() {
-                        activeTrip = result;
-                      });
-                    } else {
-                      // fallback (app restart, etc.)
-                      _loadTrip();
-                    }
+                    _loadTrip();
                   },
                 ),
+
                 _ActionCard(
                   icon: Icons.map,
                   label: 'Itinerary',
@@ -161,13 +202,10 @@ class _HomeScreenState extends State<HomeScreen> {
                   onTap: () {
                     if (activeTrip == null) {
                       ScaffoldMessenger.of(context).showSnackBar(
-                        const SnackBar(
-                          content: Text('Create a trip first'),
-                        ),
+                        const SnackBar(content: Text('Create a trip first')),
                       );
                       return;
                     }
-
                     Navigator.push(
                       context,
                       MaterialPageRoute(
@@ -176,34 +214,38 @@ class _HomeScreenState extends State<HomeScreen> {
                     );
                   },
                 ),
+
                 _ActionCard(
-  icon: Icons.local_gas_station,
-  label: 'Nearby Fuel',
-  color: Colors.red,
-  onTap: () {
-    Navigator.push(
-      context,
-      MaterialPageRoute(
-        builder: (_) => const NearbyFuelScreen(),
-      ),
-    );
-  },
-),
+                  icon: Icons.local_gas_station,
+                  label: 'Nearby Fuel',
+                  color: Colors.red,
+                  onTap: () {
+                    Navigator.push(
+                      context,
+                      MaterialPageRoute(
+                        builder: (_) => const NearbyFuelScreen(),
+                      ),
+                    );
+                  },
+                ),
 
                 _ActionCard(
                   icon: Icons.attach_money,
                   label: 'Expenses',
                   color: Colors.orange,
                   onTap: () {
-                    // TODO
-                  },
-                ),
-                _ActionCard(
-                  icon: Icons.checklist,
-                  label: 'Checklist',
-                  color: Colors.purple,
-                  onTap: () {
-                    // TODO
+                    if (activeTrip == null) {
+                      ScaffoldMessenger.of(context).showSnackBar(
+                        const SnackBar(content: Text('Create a trip first')),
+                      );
+                      return;
+                    }
+                    Navigator.push(
+                      context,
+                      MaterialPageRoute(
+                        builder: (_) => ExpenseScreen(trip: activeTrip!),
+                      ),
+                    );
                   },
                 ),
               ],
@@ -211,76 +253,68 @@ class _HomeScreenState extends State<HomeScreen> {
 
             const SizedBox(height: 28),
 
+            // 🔹 RECOMMENDED PLACES
             const Text(
-              'Today\'s Summary',
+              'Recommended Places',
               style: TextStyle(fontSize: 18, fontWeight: FontWeight.bold),
             ),
             const SizedBox(height: 12),
 
-            _summaryCard(),
-
-            const SizedBox(height: 20),
-
-            Container(
-              padding: const EdgeInsets.all(14),
-              decoration: BoxDecoration(
-                color: Colors.red.shade50,
-                borderRadius: BorderRadius.circular(14),
-              ),
-              child: const Row(
-                children: [
-                  Icon(Icons.warning, color: Colors.red),
-                  SizedBox(width: 10),
-                  Expanded(
-                    child: Text(
-                      'Night travel ahead. Drive carefully.',
-                      style: TextStyle(fontWeight: FontWeight.w600),
-                    ),
-                  ),
-                ],
-              ),
-            ),
-
-            const SizedBox(height: 12),
-
-            const Row(
-              children: [
-                Icon(Icons.wifi_off, size: 18, color: Colors.grey),
-                SizedBox(width: 6),
-                Text(
-                  'Offline mode enabled',
-                  style: TextStyle(color: Colors.grey),
+            if (loadingPlaces)
+              const Center(child: CircularProgressIndicator())
+            else if (recommendedPlaces.isEmpty)
+              const Text(
+                'Add a city in itinerary to see places to visit',
+                style: TextStyle(color: Colors.grey),
+              )
+            else
+              SizedBox(
+                height: 120,
+                child: ListView.builder(
+                  scrollDirection: Axis.horizontal,
+                  itemCount: recommendedPlaces.length,
+                  itemBuilder: (_, i) {
+                    return GestureDetector(
+                      onTap: () => _openInMaps(recommendedPlaces[i]),
+                      child: Container(
+                        width: 180,
+                        margin: const EdgeInsets.only(right: 12),
+                        padding: const EdgeInsets.all(14),
+                        decoration: BoxDecoration(
+                          color: Colors.white,
+                          borderRadius: BorderRadius.circular(16),
+                          boxShadow: [
+                            BoxShadow(
+                              color: Colors.black12.withOpacity(0.05),
+                              blurRadius: 6,
+                              offset: const Offset(0, 4),
+                            ),
+                          ],
+                        ),
+                        child: Column(
+                          crossAxisAlignment: CrossAxisAlignment.start,
+                          children: [
+                            const Icon(Icons.place, color: Colors.blue),
+                            const SizedBox(height: 8),
+                            Text(
+                              recommendedPlaces[i],
+                              maxLines: 2,
+                              overflow: TextOverflow.ellipsis,
+                              style: const TextStyle(
+                                fontWeight: FontWeight.w600,
+                              ),
+                            ),
+                          ],
+                        ),
+                      ),
+                    );
+                  },
                 ),
-              ],
-            ),
+              ),
+
+            const SizedBox(height: 30),
           ],
         ),
-      ),
-    );
-  }
-
-  static Widget _summaryCard() {
-    return Container(
-      padding: const EdgeInsets.all(16),
-      decoration: BoxDecoration(
-        color: Colors.white,
-        borderRadius: BorderRadius.circular(16),
-        boxShadow: [
-          BoxShadow(
-            color: Colors.black12.withOpacity(0.05),
-            blurRadius: 8,
-            offset: const Offset(0, 4),
-          ),
-        ],
-      ),
-      child:  Column(
-        children: [
-          _SummaryRow(title: 'Distance', value: '--'),
-          Divider(),
-          _SummaryRow(title: 'Fuel Needed', value: '--'),
-          Divider(),
-          _SummaryRow(title: 'Spent Today', value: '--'),
-        ],
       ),
     );
   }
@@ -333,28 +367,6 @@ class _ActionCard extends StatelessWidget {
           ],
         ),
       ),
-    );
-  }
-}
-
-// 🔹 SUMMARY ROW
-class _SummaryRow extends StatelessWidget {
-  final String title;
-  final String value;
-
-  const _SummaryRow({required this.title, required this.value});
-
-  @override
-  Widget build(BuildContext context) {
-    return Row(
-      mainAxisAlignment: MainAxisAlignment.spaceBetween,
-      children: [
-        Text(title),
-        Text(
-          value,
-          style: const TextStyle(fontWeight: FontWeight.bold),
-        ),
-      ],
     );
   }
 }

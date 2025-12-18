@@ -28,6 +28,27 @@ class DatabaseHelper {
 
 Future<void> _onCreate(Database db, int version) async {
   await db.execute('''
+CREATE TABLE places (
+  id INTEGER PRIMARY KEY AUTOINCREMENT,
+  city TEXT,
+  name TEXT,
+  description TEXT
+)
+''');
+
+await db.execute('''
+CREATE TABLE expenses (
+  id INTEGER PRIMARY KEY AUTOINCREMENT,
+  trip_id INTEGER,
+  title TEXT,
+  category TEXT,
+  amount REAL,
+  date TEXT
+)
+''');
+
+
+  await db.execute('''
     CREATE TABLE trips (
       id INTEGER PRIMARY KEY AUTOINCREMENT,
       name TEXT,
@@ -40,14 +61,15 @@ Future<void> _onCreate(Database db, int version) async {
     )
   ''');
 
-  await db.execute('''
-    CREATE TABLE itinerary (
-      id INTEGER PRIMARY KEY AUTOINCREMENT,
-      tripId INTEGER,
-      date TEXT,
-      place TEXT
-    )
-  ''');
+await db.execute('''
+  CREATE TABLE itinerary (
+    id INTEGER PRIMARY KEY AUTOINCREMENT,
+    trip_id INTEGER NOT NULL,
+    date TEXT NOT NULL,
+    place TEXT
+  )
+''');
+
 }
 
 }

@@ -11,10 +11,24 @@ class ItineraryDay {
     required this.place,
   });
 
+  ItineraryDay copyWith({
+    int? id,
+    int? tripId,
+    String? date,
+    String? place,
+  }) {
+    return ItineraryDay(
+      id: id ?? this.id,
+      tripId: tripId ?? this.tripId,
+      date: date ?? this.date,
+      place: place ?? this.place,
+    );
+  }
+
   Map<String, dynamic> toMap() {
     return {
       'id': id,
-      'tripId': tripId,
+      'trip_id': tripId,
       'date': date,
       'place': place,
     };
@@ -23,7 +37,7 @@ class ItineraryDay {
   factory ItineraryDay.fromMap(Map<String, dynamic> map) {
     return ItineraryDay(
       id: map['id'],
-      tripId: map['tripId'],
+      tripId: map['trip_id'],
       date: map['date'],
       place: map['place'],
     );
