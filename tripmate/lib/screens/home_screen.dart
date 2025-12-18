@@ -1,8 +1,34 @@
 import 'package:flutter/material.dart';
-import 'trip_setup_screen.dart';
 
-class HomeScreen extends StatelessWidget {
+import 'trip_setup_screen.dart';
+import 'itinerary_screen.dart';
+ // 👈 use your actual file name
+
+import '../db/trip_repository.dart';
+import '../models/trip.dart';
+
+class HomeScreen extends StatefulWidget {
   const HomeScreen({super.key});
+
+  @override
+  State<HomeScreen> createState() => _HomeScreenState();
+}
+
+class _HomeScreenState extends State<HomeScreen> {
+  Trip? activeTrip;
+
+  @override
+  void initState() {
+    super.initState();
+    _loadTrip();
+  }
+
+  Future<void> _loadTrip() async {
+    final trip = await TripRepository().getLatestTrip();
+    setState(() {
+      activeTrip = trip;
+    });
+  }
 
   @override
   Widget build(BuildContext context) {
@@ -38,57 +64,65 @@ class HomeScreen extends StatelessWidget {
               ),
               child: Column(
                 crossAxisAlignment: CrossAxisAlignment.start,
-                children: const [
-                  Text(
+                children: [
+                  const Text(
                     'Active Trip',
                     style: TextStyle(
                       color: Colors.white70,
                       fontWeight: FontWeight.w600,
                     ),
                   ),
-                  SizedBox(height: 6),
+                  const SizedBox(height: 6),
+
                   Text(
-                    'Pollachi → Coorg',
-                    style: TextStyle(
+                    activeTrip?.name ?? 'No Active Trip',
+                    style: const TextStyle(
                       fontSize: 22,
                       fontWeight: FontWeight.bold,
                       color: Colors.white,
                     ),
                   ),
-                  SizedBox(height: 6),
+
+                  const SizedBox(height: 6),
+
                   Text(
-                    'Day 2 • 27 December',
-                    style: TextStyle(color: Colors.white70),
+                    activeTrip == null
+                        ? 'Create a trip to get started'
+                        : '${activeTrip!.startDate.day}/${activeTrip!.startDate.month}'
+                          ' → ${activeTrip!.endDate.day}/${activeTrip!.endDate.month}',
+                    style: const TextStyle(color: Colors.white70),
                   ),
-                  SizedBox(height: 12),
-                  Row(
-                    children: [
-                      Icon(Icons.local_gas_station,
-                          color: Colors.white, size: 18),
-                      SizedBox(width: 6),
-                      Text(
-                        'Fuel Est: ₹2,800',
-                        style: TextStyle(
-                          color: Colors.white,
-                          fontWeight: FontWeight.w600,
+
+                  const SizedBox(height: 12),
+
+                  if (activeTrip != null)
+                    Row(
+                      children: [
+                        const Icon(Icons.local_gas_station,
+                            color: Colors.white, size: 18),
+                        const SizedBox(width: 6),
+                        Text(
+                          'Mileage: ${activeTrip!.mileage} km/l',
+                          style: const TextStyle(
+                            color: Colors.white,
+                            fontWeight: FontWeight.w600,
+                          ),
                         ),
-                      ),
-                    ],
-                  ),
+                      ],
+                    ),
                 ],
               ),
             ),
 
             const SizedBox(height: 28),
 
-            // 🔹 QUICK ACTIONS TITLE
+            // 🔹 QUICK ACTIONS
             const Text(
               'Quick Actions',
               style: TextStyle(fontSize: 18, fontWeight: FontWeight.bold),
             ),
             const SizedBox(height: 14),
 
-            // ✅ QUICK ACTION GRID (FIXED)
             GridView.count(
               crossAxisCount: 2,
               shrinkWrap: true,
@@ -100,21 +134,45 @@ class HomeScreen extends StatelessWidget {
                   icon: Icons.flag,
                   label: 'Plan Trip',
                   color: Colors.green,
-                  onTap: () {
-                    Navigator.push(
+                  onTap: () async {
+                    final result = await Navigator.push(
                       context,
                       MaterialPageRoute(
                         builder: (_) => const TripSetupScreen(),
                       ),
                     );
+
+                    // ✅ USE RETURNED TRIP
+                    if (result is Trip) {
+                      setState(() {
+                        activeTrip = result;
+                      });
+                    } else {
+                      // fallback (app restart, etc.)
+                      _loadTrip();
+                    }
                   },
                 ),
                 _ActionCard(
                   icon: Icons.map,
-                  label: 'Route',
+                  label: 'Itinerary',
                   color: Colors.blue,
                   onTap: () {
-                    // TODO: Route Screen
+                    if (activeTrip == null) {
+                      ScaffoldMessenger.of(context).showSnackBar(
+                        const SnackBar(
+                          content: Text('Create a trip first'),
+                        ),
+                      );
+                      return;
+                    }
+
+                    Navigator.push(
+                      context,
+                      MaterialPageRoute(
+                        builder: (_) => const ItineraryScreen(),
+                      ),
+                    );
                   },
                 ),
                 _ActionCard(
@@ -122,7 +180,7 @@ class HomeScreen extends StatelessWidget {
                   label: 'Expenses',
                   color: Colors.orange,
                   onTap: () {
-                    // TODO: Expense Screen
+                    // TODO
                   },
                 ),
                 _ActionCard(
@@ -130,7 +188,7 @@ class HomeScreen extends StatelessWidget {
                   label: 'Checklist',
                   color: Colors.purple,
                   onTap: () {
-                    // TODO: Checklist Screen
+                    // TODO
                   },
                 ),
               ],
@@ -138,7 +196,6 @@ class HomeScreen extends StatelessWidget {
 
             const SizedBox(height: 28),
 
-            // 🔹 TODAY SUMMARY
             const Text(
               'Today\'s Summary',
               style: TextStyle(fontSize: 18, fontWeight: FontWeight.bold),
@@ -149,15 +206,14 @@ class HomeScreen extends StatelessWidget {
 
             const SizedBox(height: 20),
 
-            // 🔹 SAFETY ALERT
             Container(
               padding: const EdgeInsets.all(14),
               decoration: BoxDecoration(
                 color: Colors.red.shade50,
                 borderRadius: BorderRadius.circular(14),
               ),
-              child: Row(
-                children: const [
+              child: const Row(
+                children: [
                   Icon(Icons.warning, color: Colors.red),
                   SizedBox(width: 10),
                   Expanded(
@@ -172,9 +228,8 @@ class HomeScreen extends StatelessWidget {
 
             const SizedBox(height: 12),
 
-            // 🔹 OFFLINE INDICATOR
-            Row(
-              children: const [
+            const Row(
+              children: [
                 Icon(Icons.wifi_off, size: 18, color: Colors.grey),
                 SizedBox(width: 6),
                 Text(
@@ -189,7 +244,6 @@ class HomeScreen extends StatelessWidget {
     );
   }
 
-  // 🔹 SUMMARY CARD
   static Widget _summaryCard() {
     return Container(
       padding: const EdgeInsets.all(16),
@@ -204,20 +258,20 @@ class HomeScreen extends StatelessWidget {
           ),
         ],
       ),
-      child: Column(
-        children: const [
-          _SummaryRow(title: 'Distance', value: '180 km'),
+      child:  Column(
+        children: [
+          _SummaryRow(title: 'Distance', value: '--'),
           Divider(),
-          _SummaryRow(title: 'Fuel Needed', value: '12 litres'),
+          _SummaryRow(title: 'Fuel Needed', value: '--'),
           Divider(),
-          _SummaryRow(title: 'Spent Today', value: '₹1,250'),
+          _SummaryRow(title: 'Spent Today', value: '--'),
         ],
       ),
     );
   }
 }
 
-// 🔹 ACTION CARD WIDGET
+// 🔹 ACTION CARD
 class _ActionCard extends StatelessWidget {
   final IconData icon;
   final String label;

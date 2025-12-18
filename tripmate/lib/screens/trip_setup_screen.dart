@@ -1,5 +1,8 @@
 import 'package:flutter/material.dart';
 
+import '../db/trip_repository.dart';
+import '../models/trip.dart';
+
 class TripSetupScreen extends StatefulWidget {
   const TripSetupScreen({super.key});
 
@@ -23,6 +26,7 @@ class _TripSetupScreenState extends State<TripSetupScreen> {
   final List<String> brands = ['Hyundai', 'Tata', 'Kia', 'Maruti'];
   final List<String> fuelTypes = ['Petrol', 'Diesel'];
 
+  // 🔹 DATE PICKER
   Future<void> _pickDate(bool isStart) async {
     final picked = await showDatePicker(
       context: context,
@@ -33,21 +37,68 @@ class _TripSetupScreenState extends State<TripSetupScreen> {
 
     if (picked != null) {
       setState(() {
-        if (isStart) {
-          startDate = picked;
-        } else {
-          endDate = picked;
-        }
+        isStart ? startDate = picked : endDate = picked;
       });
     }
   }
 
-  void _saveTrip() {
-    if (_formKey.currentState!.validate() &&
-        startDate != null &&
-        endDate != null) {
-      Navigator.pop(context);
-    }
+  // 🔹 SAVE TRIP
+ Future<void> _saveTrip() async {
+  if (!_formKey.currentState!.validate()) return;
+
+  if (startDate == null || endDate == null) {
+    ScaffoldMessenger.of(context).showSnackBar(
+      const SnackBar(content: Text('Please select start and end dates')),
+    );
+    return;
+  }
+
+  final mileage = double.tryParse(_mileageController.text);
+  if (mileage == null || mileage <= 0) {
+    ScaffoldMessenger.of(context).showSnackBar(
+      const SnackBar(content: Text('Enter a valid mileage')),
+    );
+    return;
+  }
+
+  // 🔹 Create trip WITHOUT id
+  final trip = Trip(
+    name: _tripNameController.text,
+    startDate: startDate!,
+    endDate: endDate!,
+    carBrand: carBrand,
+    carModel: _carModelController.text,
+    fuelType: fuelType,
+    mileage: mileage,
+  );
+
+  // 🔥 INSERT AND GET GENERATED ID
+  final int tripId = await TripRepository().insertTrip(trip);
+
+  // 🔹 Create trip WITH id
+  final savedTrip = Trip(
+    id: tripId,
+    name: trip.name,
+    startDate: trip.startDate,
+    endDate: trip.endDate,
+    carBrand: trip.carBrand,
+    carModel: trip.carModel,
+    fuelType: trip.fuelType,
+    mileage: trip.mileage,
+  );
+
+  // 🔥 RETURN FULL TRIP OBJECT
+  Navigator.pop(context, savedTrip);
+}
+
+
+  // 🔹 CLEANUP
+  @override
+  void dispose() {
+    _tripNameController.dispose();
+    _carModelController.dispose();
+    _mileageController.dispose();
+    super.dispose();
   }
 
   @override
@@ -135,7 +186,7 @@ class _TripSetupScreenState extends State<TripSetupScreen> {
     );
   }
 
-  // 🔹 UI HELPERS (INSIDE STATE CLASS)
+  // 🔹 UI HELPERS
 
   Widget _sectionTitle(String text) {
     return Padding(
@@ -159,7 +210,7 @@ class _TripSetupScreenState extends State<TripSetupScreen> {
         keyboardType:
             isNumber ? TextInputType.number : TextInputType.text,
         validator: (value) =>
-            value == null || value.isEmpty ? 'Required' : null,
+            value == null || value.trim().isEmpty ? 'Required' : null,
         decoration: InputDecoration(
           labelText: label,
           border: OutlineInputBorder(
