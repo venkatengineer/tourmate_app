@@ -23,11 +23,11 @@ await dotenv.load(fileName: "assets/.env");
     databaseFactory = databaseFactoryFfi;
   }
 
-  runApp(const TripMateApp());
+  runApp(TripMateApp());
 }
 
 class TripMateApp extends StatelessWidget {
-  const TripMateApp({super.key});
+  TripMateApp({super.key});
 
   @override
   Widget build(BuildContext context) {
@@ -38,7 +38,7 @@ class TripMateApp extends StatelessWidget {
         useMaterial3: true,
         colorSchemeSeed: Colors.blue,
       ),
-      home: const HomeScreen(),
+      home:  HomeScreen(),
     );
   }
 }

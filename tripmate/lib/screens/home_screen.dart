@@ -1,10 +1,12 @@
 import 'package:flutter/material.dart';
 import 'package:url_launcher/url_launcher.dart';
 
-import 'nearby_fuel_screen.dart';
 import 'trip_setup_screen.dart';
 import 'itinerary_screen.dart';
 import 'expense_screen.dart';
+import 'nearby_fuel_screen.dart';
+import 'nearby_stays_screen.dart';
+import 'nearby_restaurant_screen.dart';
 
 import '../db/trip_repository.dart';
 import '../db/itinerary_repository.dart';
@@ -12,7 +14,7 @@ import '../models/trip.dart';
 import '../services/places_service.dart';
 
 class HomeScreen extends StatefulWidget {
-  const HomeScreen({super.key});
+  HomeScreen({Key? key}) : super(key: key);
 
   @override
   State<HomeScreen> createState() => _HomeScreenState();
@@ -20,7 +22,6 @@ class HomeScreen extends StatefulWidget {
 
 class _HomeScreenState extends State<HomeScreen> {
   Trip? activeTrip;
-
   bool loadingPlaces = false;
   List<String> recommendedPlaces = [];
 
@@ -32,6 +33,8 @@ class _HomeScreenState extends State<HomeScreen> {
 
   Future<void> _loadTrip() async {
     final trip = await TripRepository().getLatestTrip();
+    if (!mounted) return;
+
     setState(() {
       activeTrip = trip;
     });
@@ -41,16 +44,14 @@ class _HomeScreenState extends State<HomeScreen> {
     }
   }
 
-  /// 🔹 Load recommended places based on itinerary city
   Future<void> _loadRecommendedPlaces() async {
-    if (activeTrip == null) return;
+    if (activeTrip == null || activeTrip!.id == null) return;
 
     final itineraryRepo = ItineraryRepository();
     final days = await itineraryRepo.getItinerary(activeTrip!.id!);
 
     if (days.isEmpty) return;
 
-    // Pick first entered city
     final cityDay = days.firstWhere(
       (d) => d.place.isNotEmpty,
       orElse: () => days.first,
@@ -58,10 +59,14 @@ class _HomeScreenState extends State<HomeScreen> {
 
     if (cityDay.place.isEmpty) return;
 
-    setState(() => loadingPlaces = true);
+    setState(() {
+      loadingPlaces = true;
+    });
 
     final places =
         await PlacesService.getRecommendedPlaces(cityDay.place);
+
+    if (!mounted) return;
 
     setState(() {
       recommendedPlaces = places;
@@ -71,11 +76,12 @@ class _HomeScreenState extends State<HomeScreen> {
 
   void _openInMaps(String place) async {
     final query = Uri.encodeComponent(place);
-    final url =
-        'https://www.google.com/maps/search/?api=1&query=$query';
+    final uri = Uri.parse(
+      'https://www.google.com/maps/search/?api=1&query=$query',
+    );
 
-    if (await canLaunchUrl(Uri.parse(url))) {
-      await launchUrl(Uri.parse(url));
+    if (await canLaunchUrl(uri)) {
+      await launchUrl(uri, mode: LaunchMode.externalApplication);
     }
   }
 
@@ -83,28 +89,27 @@ class _HomeScreenState extends State<HomeScreen> {
   Widget build(BuildContext context) {
     return Scaffold(
       backgroundColor: Colors.grey.shade100,
-
       appBar: AppBar(
         elevation: 0,
         backgroundColor: Colors.blue,
-        title: const Text(
+        title: Text(
           'TripMate',
           style: TextStyle(fontWeight: FontWeight.bold),
         ),
       ),
-
       body: SingleChildScrollView(
-        padding: const EdgeInsets.all(16),
+        padding: EdgeInsets.all(16),
         child: Column(
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
+            
 
-            // 🔹 HEADER CARD
+            /// ACTIVE TRIP CARD
             Container(
               width: double.infinity,
-              padding: const EdgeInsets.all(18),
+              padding: EdgeInsets.all(18),
               decoration: BoxDecoration(
-                gradient: const LinearGradient(
+                gradient: LinearGradient(
                   colors: [Colors.blue, Colors.lightBlue],
                   begin: Alignment.topLeft,
                   end: Alignment.bottomRight,
@@ -114,68 +119,47 @@ class _HomeScreenState extends State<HomeScreen> {
               child: Column(
                 crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
-                  const Text(
+                  Text(
                     'Active Trip',
                     style: TextStyle(
                       color: Colors.white70,
                       fontWeight: FontWeight.w600,
                     ),
                   ),
-                  const SizedBox(height: 6),
-
+                  SizedBox(height: 6),
                   Text(
                     activeTrip?.name ?? 'No Active Trip',
-                    style: const TextStyle(
+                    style: TextStyle(
                       fontSize: 22,
                       fontWeight: FontWeight.bold,
                       color: Colors.white,
                     ),
                   ),
-
-                  const SizedBox(height: 6),
-
+                  SizedBox(height: 6),
                   Text(
                     activeTrip == null
                         ? 'Create a trip to get started'
                         : '${activeTrip!.startDate.day}/${activeTrip!.startDate.month}'
                           ' → ${activeTrip!.endDate.day}/${activeTrip!.endDate.month}',
-                    style: const TextStyle(color: Colors.white70),
+                    style: TextStyle(color: Colors.white70),
                   ),
-
-                  const SizedBox(height: 12),
-
-                  if (activeTrip != null)
-                    Row(
-                      children: [
-                        const Icon(Icons.local_gas_station,
-                            color: Colors.white, size: 18),
-                        const SizedBox(width: 6),
-                        Text(
-                          'Mileage: ${activeTrip!.mileage} km/l',
-                          style: const TextStyle(
-                            color: Colors.white,
-                            fontWeight: FontWeight.w600,
-                          ),
-                        ),
-                      ],
-                    ),
                 ],
               ),
             ),
 
-            const SizedBox(height: 28),
+            SizedBox(height: 28),
 
-            // 🔹 QUICK ACTIONS
-            const Text(
+            /// QUICK ACTIONS
+            Text(
               'Quick Actions',
               style: TextStyle(fontSize: 18, fontWeight: FontWeight.bold),
             ),
-            const SizedBox(height: 14),
+            SizedBox(height: 14),
 
             GridView.count(
               crossAxisCount: 2,
               shrinkWrap: true,
-              physics: const NeverScrollableScrollPhysics(),
+              physics: NeverScrollableScrollPhysics(),
               crossAxisSpacing: 14,
               mainAxisSpacing: 14,
               children: [
@@ -187,9 +171,7 @@ class _HomeScreenState extends State<HomeScreen> {
                   onTap: () async {
                     await Navigator.push(
                       context,
-                      MaterialPageRoute(
-                        builder: (_) => const TripSetupScreen(),
-                      ),
+                      MaterialPageRoute(builder: (_) => TripSetupScreen()),
                     );
                     _loadTrip();
                   },
@@ -200,17 +182,10 @@ class _HomeScreenState extends State<HomeScreen> {
                   label: 'Itinerary',
                   color: Colors.blue,
                   onTap: () {
-                    if (activeTrip == null) {
-                      ScaffoldMessenger.of(context).showSnackBar(
-                        const SnackBar(content: Text('Create a trip first')),
-                      );
-                      return;
-                    }
+                    if (activeTrip == null) return;
                     Navigator.push(
                       context,
-                      MaterialPageRoute(
-                        builder: (_) => const ItineraryScreen(),
-                      ),
+                      MaterialPageRoute(builder: (_) => ItineraryScreen()),
                     );
                   },
                 ),
@@ -222,9 +197,31 @@ class _HomeScreenState extends State<HomeScreen> {
                   onTap: () {
                     Navigator.push(
                       context,
-                      MaterialPageRoute(
-                        builder: (_) => const NearbyFuelScreen(),
-                      ),
+                      MaterialPageRoute(builder: (_) => NearbyFuelScreen()),
+                    );
+                  },
+                ),
+
+                _ActionCard(
+                  icon: Icons.hotel,
+                  label: 'Nearby Stays',
+                  color: Colors.teal,
+                  onTap: () {
+                    Navigator.push(
+                      context,
+                      MaterialPageRoute(builder: (_) => NearbyStaysScreen()),
+                    );
+                  },
+                ),
+
+                _ActionCard(
+                  icon: Icons.restaurant,
+                  label: 'Restaurants',
+                  color: Colors.deepOrange,
+                  onTap: () {
+                    Navigator.push(
+                      context,
+                      MaterialPageRoute(builder: (_) => NearbyRestaurantScreen()),
                     );
                   },
                 ),
@@ -234,12 +231,7 @@ class _HomeScreenState extends State<HomeScreen> {
                   label: 'Expenses',
                   color: Colors.orange,
                   onTap: () {
-                    if (activeTrip == null) {
-                      ScaffoldMessenger.of(context).showSnackBar(
-                        const SnackBar(content: Text('Create a trip first')),
-                      );
-                      return;
-                    }
+                    if (activeTrip == null) return;
                     Navigator.push(
                       context,
                       MaterialPageRoute(
@@ -251,83 +243,97 @@ class _HomeScreenState extends State<HomeScreen> {
               ],
             ),
 
-            const SizedBox(height: 28),
+            SizedBox(height: 28),
 
-            // 🔹 RECOMMENDED PLACES
-            const Text(
+            /// RECOMMENDED PLACES
+            Text(
               'Recommended Places',
               style: TextStyle(fontSize: 18, fontWeight: FontWeight.bold),
             ),
-            const SizedBox(height: 12),
+            SizedBox(height: 12),
 
-            if (loadingPlaces)
-              const Center(child: CircularProgressIndicator())
-            else if (recommendedPlaces.isEmpty)
-              const Text(
-                'Add a city in itinerary to see places to visit',
-                style: TextStyle(color: Colors.grey),
-              )
-            else
-              SizedBox(
-                height: 120,
-                child: ListView.builder(
-                  scrollDirection: Axis.horizontal,
-                  itemCount: recommendedPlaces.length,
-                  itemBuilder: (_, i) {
-                    return GestureDetector(
-                      onTap: () => _openInMaps(recommendedPlaces[i]),
-                      child: Container(
-                        width: 180,
-                        margin: const EdgeInsets.only(right: 12),
-                        padding: const EdgeInsets.all(14),
-                        decoration: BoxDecoration(
-                          color: Colors.white,
-                          borderRadius: BorderRadius.circular(16),
-                          boxShadow: [
-                            BoxShadow(
-                              color: Colors.black12.withOpacity(0.05),
-                              blurRadius: 6,
-                              offset: const Offset(0, 4),
-                            ),
-                          ],
-                        ),
-                        child: Column(
-                          crossAxisAlignment: CrossAxisAlignment.start,
-                          children: [
-                            const Icon(Icons.place, color: Colors.blue),
-                            const SizedBox(height: 8),
-                            Text(
-                              recommendedPlaces[i],
-                              maxLines: 2,
-                              overflow: TextOverflow.ellipsis,
-                              style: const TextStyle(
-                                fontWeight: FontWeight.w600,
+            loadingPlaces
+                ? Center(child: CircularProgressIndicator())
+                : recommendedPlaces.isEmpty
+                    ? Text(
+                        'Add a city in itinerary to see places to visit',
+                        style: TextStyle(color: Colors.grey),
+                      )
+                    : SizedBox(
+                        height: 120,
+                        child: ListView.builder(
+                          scrollDirection: Axis.horizontal,
+                          itemCount: recommendedPlaces.length,
+                          itemBuilder: (_, i) {
+                            return GestureDetector(
+                              onTap: () => _openInMaps(recommendedPlaces[i]),
+                              child: Container(
+                                width: 180,
+                                margin: EdgeInsets.only(right: 12),
+                                padding: EdgeInsets.all(14),
+                                decoration: BoxDecoration(
+                                  color: Colors.white,
+                                  borderRadius: BorderRadius.circular(16),
+                                  boxShadow: [
+                                    BoxShadow(
+                                      color: Colors.black12.withOpacity(0.05),
+                                      blurRadius: 6,
+                                      offset: Offset(0, 4),
+                                    ),
+                                  ],
+                                ),
+                                child: Column(
+                                  crossAxisAlignment: CrossAxisAlignment.start,
+                                  children: [
+                                    Icon(Icons.place, color: Colors.blue),
+                                    SizedBox(height: 8),
+                                    Text(
+                                      recommendedPlaces[i],
+                                      maxLines: 2,
+                                      overflow: TextOverflow.ellipsis,
+                                      style: TextStyle(
+                                        fontWeight: FontWeight.w600,
+                                      ),
+                                    ),
+                                    
+                                  ],
+                                  
+                                ),
                               ),
-                            ),
-                          ],
+                            );
+                          },
                         ),
                       ),
-                    );
-                  },
-                ),
-              ),
+          
+          SizedBox(height: 40),
 
-            const SizedBox(height: 30),
-          ],
+Center(
+  child: Text(
+    'Developed by Venkat Badhrinarayanan',
+    style: TextStyle(
+      fontSize: 12,
+      color: Colors.grey,
+      fontWeight: FontWeight.w500,
+    ),
+  ),
+),
+
+SizedBox(height: 16),
+],
         ),
+        
       ),
     );
   }
 }
 
-// 🔹 ACTION CARD
 class _ActionCard extends StatelessWidget {
   final IconData icon;
   final String label;
   final Color color;
   final VoidCallback onTap;
 
-  const _ActionCard({
+  _ActionCard({
     required this.icon,
     required this.label,
     required this.color,
@@ -347,7 +353,7 @@ class _ActionCard extends StatelessWidget {
             BoxShadow(
               color: Colors.black12.withOpacity(0.06),
               blurRadius: 8,
-              offset: const Offset(0, 4),
+              offset: Offset(0, 4),
             ),
           ],
         ),
@@ -359,10 +365,10 @@ class _ActionCard extends StatelessWidget {
               radius: 28,
               child: Icon(icon, color: color, size: 28),
             ),
-            const SizedBox(height: 10),
+            SizedBox(height: 10),
             Text(
               label,
-              style: const TextStyle(fontWeight: FontWeight.w600),
+              style: TextStyle(fontWeight: FontWeight.w600),
             ),
           ],
         ),
