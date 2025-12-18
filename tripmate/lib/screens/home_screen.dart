@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import 'trip_setup_screen.dart';
 
 class HomeScreen extends StatelessWidget {
   const HomeScreen({super.key});
@@ -80,39 +81,57 @@ class HomeScreen extends StatelessWidget {
 
             const SizedBox(height: 28),
 
-            // 🔹 QUICK ACTIONS
+            // 🔹 QUICK ACTIONS TITLE
             const Text(
               'Quick Actions',
               style: TextStyle(fontSize: 18, fontWeight: FontWeight.bold),
             ),
             const SizedBox(height: 14),
 
+            // ✅ QUICK ACTION GRID (FIXED)
             GridView.count(
               crossAxisCount: 2,
               shrinkWrap: true,
               physics: const NeverScrollableScrollPhysics(),
               crossAxisSpacing: 14,
               mainAxisSpacing: 14,
-              children: const [
+              children: [
                 _ActionCard(
                   icon: Icons.flag,
                   label: 'Plan Trip',
                   color: Colors.green,
+                  onTap: () {
+                    Navigator.push(
+                      context,
+                      MaterialPageRoute(
+                        builder: (_) => const TripSetupScreen(),
+                      ),
+                    );
+                  },
                 ),
                 _ActionCard(
                   icon: Icons.map,
                   label: 'Route',
                   color: Colors.blue,
+                  onTap: () {
+                    // TODO: Route Screen
+                  },
                 ),
                 _ActionCard(
                   icon: Icons.attach_money,
                   label: 'Expenses',
                   color: Colors.orange,
+                  onTap: () {
+                    // TODO: Expense Screen
+                  },
                 ),
                 _ActionCard(
                   icon: Icons.checklist,
                   label: 'Checklist',
                   color: Colors.purple,
+                  onTap: () {
+                    // TODO: Checklist Screen
+                  },
                 ),
               ],
             ),
@@ -203,43 +222,47 @@ class _ActionCard extends StatelessWidget {
   final IconData icon;
   final String label;
   final Color color;
+  final VoidCallback onTap;
 
   const _ActionCard({
     required this.icon,
     required this.label,
     required this.color,
+    required this.onTap,
   });
 
   @override
   Widget build(BuildContext context) {
-    return Container(
-      decoration: BoxDecoration(
-        color: Colors.white,
-        borderRadius: BorderRadius.circular(18),
-        boxShadow: [
-          BoxShadow(
-            color: Colors.black12.withOpacity(0.06),
-            blurRadius: 8,
-            offset: const Offset(0, 4),
-          ),
-        ],
-      ),
-      child: Column(
-        mainAxisAlignment: MainAxisAlignment.center,
-        children: [
-          CircleAvatar(
-            backgroundColor: color.withOpacity(0.15),
-            radius: 28,
-            child: Icon(icon, color: color, size: 28),
-          ),
-          const SizedBox(height: 10),
-          Text(
-            label,
-            style: const TextStyle(
-              fontWeight: FontWeight.w600,
+    return InkWell(
+      borderRadius: BorderRadius.circular(18),
+      onTap: onTap,
+      child: Container(
+        decoration: BoxDecoration(
+          color: Colors.white,
+          borderRadius: BorderRadius.circular(18),
+          boxShadow: [
+            BoxShadow(
+              color: Colors.black12.withOpacity(0.06),
+              blurRadius: 8,
+              offset: const Offset(0, 4),
             ),
-          ),
-        ],
+          ],
+        ),
+        child: Column(
+          mainAxisAlignment: MainAxisAlignment.center,
+          children: [
+            CircleAvatar(
+              backgroundColor: color.withOpacity(0.15),
+              radius: 28,
+              child: Icon(icon, color: color, size: 28),
+            ),
+            const SizedBox(height: 10),
+            Text(
+              label,
+              style: const TextStyle(fontWeight: FontWeight.w600),
+            ),
+          ],
+        ),
       ),
     );
   }
